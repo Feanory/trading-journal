@@ -9,4 +9,9 @@ export const createTradeSchema = z.object({
   openedAt: z.coerce.date(),
 });
 
+export const updateTradeSchema = createTradeSchema.partial();
+
+export const tradeIdSchema = z.uuid();
+
 export type CreateTradeDto = z.infer<typeof createTradeSchema>;
+export type UpdateTradeDto = z.infer<typeof updateTradeSchema>;

@@ -1,26 +1,26 @@
 import { Injectable } from '@nestjs/common';
-import { CreateTradeDto } from './dto/create-trade.dto.js';
-import { UpdateTradeDto } from './dto/update-trade.dto.js';
+import type { CreateTradeDto, UpdateTradeDto } from './trades.schema.js';
 
+// Stubs: replace these with Prisma queries in step 2.
 @Injectable()
 export class TradesService {
-  create(createTradeDto: CreateTradeDto) {
-    return 'This action adds a new trade';
+  create(trade: CreateTradeDto) {
+    return { message: 'This action adds a new trade', trade };
   }
 
   findAll() {
-    return `This action returns all trades`;
+    return [];
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} trade`;
+  findOne(id: string) {
+    return { message: `This action returns trade ${id}` };
   }
 
-  update(id: number, updateTradeDto: UpdateTradeDto) {
-    return `This action updates a #${id} trade`;
+  update(id: string, changes: UpdateTradeDto) {
+    return { message: `This action updates trade ${id}`, changes };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} trade`;
+  remove(id: string) {
+    return { message: `This action removes trade ${id}` };
   }
 }
