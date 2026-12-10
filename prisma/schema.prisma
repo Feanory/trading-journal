@@ -1,0 +1,48 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TradeSide {
+  LONG
+  SHORT
+}
+
+enum TradeStatus {
+  OPEN
+  CLOSED
+}
+
+model Trade {
+  id     String      @id @default(uuid()) @db.Uuid
+  symbol String // GER40, XAUUSD, NAS100, GBPUSD
+  side   TradeSide
+  status TradeStatus @default(OPEN)
+
+  lots         Decimal  @db.Decimal(10, 2)
+  contractSize Decimal  @db.Decimal(20, 8) // GBPUSD 100000, XAUUSD 100
+  entryPrice   Decimal  @db.Decimal(20, 8)
+  exitPrice    Decimal? @db.Decimal(20, 8)
+  stopLoss     Decimal? @db.Decimal(20, 8)
+  takeProfit   Decimal? @db.Decimal(20, 8)
+
+  fees Decimal  @default(0) @db.Decimal(20, 8)
+  swap Decimal  @default(0) @db.Decimal(20, 8)
+  pnl  Decimal? @db.Decimal(20, 8) // saved when the trade closes
+
+  openedAt DateTime
+  closedAt DateTime?
+  notes    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([symbol])
+  @@index([openedAt])
+}
