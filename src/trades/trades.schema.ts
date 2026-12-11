@@ -23,9 +23,22 @@ export const createTradeSchema = z.object({
   notes: z.string().trim().max(5000).optional(),
 });
 
-export const updateTradeSchema = createTradeSchema.partial();
+export const closeTradeSchema = createTradeSchema
+  .pick({
+    exitPrice: true,
+    closedAt: true,
+    fees: true,
+    swap: true,
+    notes: true,
+  })
+  .required({ exitPrice: true, closedAt: true });
+
+export const updateTradeSchema = createTradeSchema
+  .omit({ exitPrice: true, closedAt: true })
+  .partial();
 
 export const tradeIdSchema = z.uuid();
 
 export type CreateTradeDto = z.infer<typeof createTradeSchema>;
 export type UpdateTradeDto = z.infer<typeof updateTradeSchema>;
+export type CloseTradeDto = z.infer<typeof closeTradeSchema>;

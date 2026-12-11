@@ -14,6 +14,8 @@ import {
   updateTradeSchema,
   type CreateTradeDto,
   type UpdateTradeDto,
+  type CloseTradeDto,
+  closeTradeSchema,
 } from './trades.schema.js';
 
 @Controller('trades')
@@ -23,6 +25,14 @@ export class TradesController {
   @Post()
   create(@Body({ schema: createTradeSchema }) body: CreateTradeDto) {
     return this.tradesService.create(body);
+  }
+
+  @Post(':id/close')
+  close(
+    @Param('id', { schema: tradeIdSchema }) id: string,
+    @Body({ schema: closeTradeSchema }) body: CloseTradeDto,
+  ) {
+    return this.tradesService.closeTrade(id, body);
   }
 
   @Get()

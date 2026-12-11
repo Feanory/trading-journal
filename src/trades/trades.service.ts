@@ -1,7 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateTradeDto, UpdateTradeDto } from './trades.schema.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  CloseTradeDto,
+  CreateTradeDto,
+  UpdateTradeDto,
+} from './trades.schema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { calculatePnl } from './pnl.js';
 
 @Injectable()
 export class TradesService {
@@ -51,5 +61,32 @@ export class TradesService {
       }
       throw e;
     }
+  }
+
+  async closeTrade(id: string, input: CloseTradeDto) {
+    const trade = await this.prisma.trade.findUnique({ where: { id } });
+    if (!trade) throw new NotFoundException(`Trade ${id} not found`);
+    if (trade.status === 'CLOSED')
+      throw new ConflictException(`Trade ${id} is already closed`);
+    if (input.closedAt < trade.openedAt)
+      throw new BadRequestException('closedAt must be after openedAt');
+
+    const fees = input.fees ?? trade.fees; // sent now wins, else keep stored
+    const swap = input.swap ?? trade.swap;
+    const pnl = calculatePnl({
+      ...trade,
+      exitPrice: input.exitPrice,
+      fees,
+      swap,
+    });
+
+    // status: OPEN in the where = check and write in one step (no double close)
+    const { count } = await this.prisma.trade.updateMany({
+      where: { id, status: 'OPEN' },
+      data: { ...input, fees, swap, pnl, status: 'CLOSED' },
+    });
+    if (count === 0)
+      throw new ConflictException(`Trade ${id} is already closed`);
+    return this.prisma.trade.findUniqueOrThrow({ where: { id } });
   }
 }
