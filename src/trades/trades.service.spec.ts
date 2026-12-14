@@ -51,12 +51,52 @@ describe('TradesService', () => {
     expect(prisma.trade.create).toHaveBeenCalledWith({ data: input });
   });
 
-  it('findAll returns the newest trades first', async () => {
-    prisma.trade.findMany.mockResolvedValue([]);
+  describe('findAll', () => {
+    const trades = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `trade-${i + 1}` }));
 
-    await expect(service.findAll()).resolves.toEqual([]);
-    expect(prisma.trade.findMany).toHaveBeenCalledWith({
-      orderBy: { openedAt: 'desc' },
+    it('asks for one extra row, newest first, with only the filters given', async () => {
+      prisma.trade.findMany.mockResolvedValue([]);
+
+      await service.findAll({ symbol: 'GER40', limit: 20 });
+
+      expect(prisma.trade.findMany).toHaveBeenCalledWith({
+        where: {
+          symbol: 'GER40',
+          status: undefined,
+          openedAt: { gte: undefined, lt: undefined },
+        },
+        orderBy: [{ openedAt: 'desc' }, { id: 'desc' }],
+        take: 21,
+      });
+    });
+
+    it('returns limit items and a nextCursor when there is another page', async () => {
+      prisma.trade.findMany.mockResolvedValue(trades(3));
+
+      const page = await service.findAll({ limit: 2 });
+
+      expect(page.items.map((t) => t.id)).toEqual(['trade-1', 'trade-2']);
+      expect(page.nextCursor).toBe('trade-2');
+    });
+
+    it('returns no nextCursor on the last page', async () => {
+      prisma.trade.findMany.mockResolvedValue(trades(2));
+
+      const page = await service.findAll({ limit: 2 });
+
+      expect(page.items).toHaveLength(2);
+      expect(page.nextCursor).toBeUndefined();
+    });
+
+    it('starts after the cursor row', async () => {
+      prisma.trade.findMany.mockResolvedValue([]);
+
+      await service.findAll({ limit: 2, cursor: id });
+
+      expect(prisma.trade.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ cursor: { id }, skip: 1 }),
+      );
     });
   });
 

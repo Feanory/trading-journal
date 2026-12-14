@@ -7,6 +7,7 @@ import {
 import type {
   CloseTradeDto,
   CreateTradeDto,
+  ListTradesQuery,
   UpdateTradeDto,
 } from './trades.schema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -20,8 +21,19 @@ export class TradesService {
     return this.prisma.trade.create({ data: trade });
   }
 
-  findAll() {
-    return this.prisma.trade.findMany({ orderBy: { openedAt: 'desc' } });
+  async findAll({ symbol, status, from, to, limit, cursor }: ListTradesQuery) {
+    const rows = await this.prisma.trade.findMany({
+      where: { symbol, status, openedAt: { gte: from, lt: to } },
+      orderBy: [{ openedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1, // one extra row tells us if there is a next page
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }), // skip the cursor row itself
+    });
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, -1) : rows;
+    return {
+      items,
+      nextCursor: hasMore ? items[items.length - 1].id : undefined,
+    };
   }
 
   async findOne(id: string) {

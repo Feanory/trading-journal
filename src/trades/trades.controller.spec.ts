@@ -28,10 +28,12 @@ describe('TradesController', () => {
     controller = module.get(TradesController);
   });
 
-  it('findAll calls the service', async () => {
-    service.findAll.mockResolvedValue([]);
+  it('findAll passes the query to the service', async () => {
+    const page = { items: [], nextCursor: undefined };
+    service.findAll.mockResolvedValue(page);
 
-    await expect(controller.findAll()).resolves.toEqual([]);
+    await expect(controller.findAll({ limit: 20 })).resolves.toEqual(page);
+    expect(service.findAll).toHaveBeenCalledWith({ limit: 20 });
   });
 
   it('findOne passes the id', async () => {

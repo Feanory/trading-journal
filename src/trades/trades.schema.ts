@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TradeSide } from '../generated/prisma/enums.js';
+import { TradeSide, TradeStatus } from '../generated/prisma/enums.js';
 
 // What a client may send. The server owns id, status, pnl, createdAt and
 // updatedAt. No .default() here: .partial() keeps defaults, so PATCH would
@@ -39,6 +39,16 @@ export const updateTradeSchema = createTradeSchema
 
 export const tradeIdSchema = z.uuid();
 
+export const listTradesSchema = z.object({
+  symbol: z.string().trim().toUpperCase().optional(),
+  status: z.enum(TradeStatus).optional(),
+  from: z.coerce.date().optional(), // openedAt >= from
+  to: z.coerce.date().optional(), // openedAt < to
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.uuid().optional(), // id of the last trade you got
+});
+
+export type ListTradesQuery = z.infer<typeof listTradesSchema>;
 export type CreateTradeDto = z.infer<typeof createTradeSchema>;
 export type UpdateTradeDto = z.infer<typeof updateTradeSchema>;
 export type CloseTradeDto = z.infer<typeof closeTradeSchema>;

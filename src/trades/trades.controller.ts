@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { TradesService } from './trades.service.js';
 import {
@@ -15,7 +16,9 @@ import {
   type CreateTradeDto,
   type UpdateTradeDto,
   type CloseTradeDto,
+  type ListTradesQuery,
   closeTradeSchema,
+  listTradesSchema,
 } from './trades.schema.js';
 
 @Controller('trades')
@@ -36,8 +39,8 @@ export class TradesController {
   }
 
   @Get()
-  findAll() {
-    return this.tradesService.findAll();
+  findAll(@Query({ schema: listTradesSchema }) query: ListTradesQuery) {
+    return this.tradesService.findAll(query);
   }
 
   @Get(':id')
