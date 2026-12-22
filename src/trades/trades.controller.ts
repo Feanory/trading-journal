@@ -20,14 +20,19 @@ import {
   closeTradeSchema,
   listTradesSchema,
 } from './trades.schema.js';
+import { CurrentUser } from '@nestjs/authentication';
+import { type AuthUser } from '../auth/auth.types.js';
 
 @Controller('trades')
 export class TradesController {
   constructor(private readonly tradesService: TradesService) {}
 
   @Post()
-  create(@Body({ schema: createTradeSchema }) body: CreateTradeDto) {
-    return this.tradesService.create(body);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: createTradeSchema }) body: CreateTradeDto,
+  ) {
+    return this.tradesService.create(user.id, body);
   }
 
   @Post(':id/close')

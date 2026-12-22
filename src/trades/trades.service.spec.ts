@@ -20,6 +20,7 @@ describe('TradesService', () => {
   };
 
   const id = '0193b2c4-5d6e-7f80-9a1b-2c3d4e5f6a7b';
+  const userId = '0193b2c4-0000-7f80-9a1b-2c3d4e5f6a7b';
   const notFound = () =>
     new Prisma.PrismaClientKnownRequestError('Record not found', {
       code: 'P2025',
@@ -36,7 +37,7 @@ describe('TradesService', () => {
     service = module.get(TradesService);
   });
 
-  it('create saves the trade', async () => {
+  it('create saves the trade with its owner', async () => {
     const input = {
       symbol: 'GER40',
       side: 'LONG' as const,
@@ -47,8 +48,10 @@ describe('TradesService', () => {
     };
     prisma.trade.create.mockResolvedValue({ id, ...input });
 
-    await expect(service.create(input)).resolves.toMatchObject({ id });
-    expect(prisma.trade.create).toHaveBeenCalledWith({ data: input });
+    await expect(service.create(userId, input)).resolves.toMatchObject({ id });
+    expect(prisma.trade.create).toHaveBeenCalledWith({
+      data: { ...input, userId },
+    });
   });
 
   describe('findAll', () => {

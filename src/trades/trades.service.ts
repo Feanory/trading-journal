@@ -17,8 +17,8 @@ import { calculatePnl } from './pnl.js';
 @Injectable()
 export class TradesService {
   constructor(private readonly prisma: PrismaService) {}
-  create(trade: CreateTradeDto) {
-    return this.prisma.trade.create({ data: trade });
+  create(userId: string, trade: CreateTradeDto) {
+    return this.prisma.trade.create({ data: { ...trade, userId } });
   }
 
   async findAll({ symbol, status, from, to, limit, cursor }: ListTradesQuery) {
