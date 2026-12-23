@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Test } from '@nestjs/testing';
 import { UsersService } from '../users/users.service.js';
@@ -7,7 +7,11 @@ import { AuthService } from './auth.service.js';
 describe('AuthService', () => {
   let service: AuthService;
 
-  const users = { create: vi.fn(), findCredentials: vi.fn() };
+  const users = {
+    create: vi.fn(),
+    findCredentials: vi.fn(),
+    updatePassword: vi.fn(),
+  };
   const hasher = { hash: vi.fn(), verify: vi.fn() };
   const tokens = { issue: vi.fn() };
 
@@ -63,5 +67,34 @@ describe('AuthService', () => {
     await expect(service.login(input)).rejects.toThrow(UnauthorizedException);
     expect(hasher.verify).toHaveBeenCalledWith(input.password, undefined);
     expect(tokens.issue).not.toHaveBeenCalled();
+  });
+
+  describe('changePassword', () => {
+    const body = {
+      currentPassword: 'correct-password',
+      newPassword: 'new-password',
+    };
+
+    it('saves the hash of the new password for this user', async () => {
+      users.findCredentials.mockResolvedValue({ user, passwordHash: 'hash' });
+      hasher.verify.mockResolvedValue(true);
+      hasher.hash.mockResolvedValue('new-hash');
+
+      await service.changePassword(user, body);
+
+      expect(hasher.verify).toHaveBeenCalledWith(body.currentPassword, 'hash');
+      expect(hasher.hash).toHaveBeenCalledWith(body.newPassword);
+      expect(users.updatePassword).toHaveBeenCalledWith(user.id, 'new-hash');
+    });
+
+    it('rejects a wrong current password and saves nothing', async () => {
+      users.findCredentials.mockResolvedValue({ user, passwordHash: 'hash' });
+      hasher.verify.mockResolvedValue(false);
+
+      await expect(service.changePassword(user, body)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(users.updatePassword).not.toHaveBeenCalled();
+    });
   });
 });

@@ -12,7 +12,6 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { id }, select: publicFields });
   }
 
-  // Only for login: the one method that returns the hash.
   async findCredentials(email: string) {
     const row = await this.prisma.user.findUnique({
       where: { email },
@@ -38,5 +37,12 @@ export class UsersService {
       }
       throw e;
     }
+  }
+
+  async updatePassword(id: string, passwordHash: string) {
+    await this.prisma.user.update({
+      where: { id },
+      data: { passwordHash },
+    });
   }
 }

@@ -7,7 +7,9 @@ import { UsersService } from './users.service.js';
 describe('UsersService', () => {
   let service: UsersService;
 
-  const prisma = { user: { findUnique: vi.fn(), create: vi.fn() } };
+  const prisma = {
+    user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  };
   const user = {
     id: '0193b2c4-0000-7f80-9a1b-2c3d4e5f6a7b',
     email: 'denys@test.dev',
@@ -78,5 +80,14 @@ describe('UsersService', () => {
     prisma.user.create.mockRejectedValue(dbDown);
 
     await expect(service.create(user.email, 'hash')).rejects.toBe(dbDown);
+  });
+
+  it('updatePassword changes only the hash of this user', async () => {
+    await service.updatePassword(user.id, 'new-hash');
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: user.id },
+      data: { passwordHash: 'new-hash' },
+    });
   });
 });
