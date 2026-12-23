@@ -21,12 +21,15 @@ export class TradesService {
     return this.prisma.trade.create({ data: { ...trade, userId } });
   }
 
-  async findAll({ symbol, status, from, to, limit, cursor }: ListTradesQuery) {
+  async findAll(
+    userId: string,
+    { symbol, status, from, to, limit, cursor }: ListTradesQuery,
+  ) {
     const rows = await this.prisma.trade.findMany({
-      where: { symbol, status, openedAt: { gte: from, lt: to } },
+      where: { userId, symbol, status, openedAt: { gte: from, lt: to } },
       orderBy: [{ openedAt: 'desc' }, { id: 'desc' }],
       take: limit + 1, // one extra row tells us if there is a next page
-      ...(cursor && { cursor: { id: cursor }, skip: 1 }), // skip the cursor row itself
+      ...(cursor && { cursor: { id: cursor, userId }, skip: 1 }), // skip the cursor row itself
     });
     const hasMore = rows.length > limit;
     const items = hasMore ? rows.slice(0, -1) : rows;
@@ -36,18 +39,18 @@ export class TradesService {
     };
   }
 
-  async findOne(id: string) {
-    const trade = await this.prisma.trade.findUnique({ where: { id } });
+  async findOne(userId: string, id: string) {
+    const trade = await this.prisma.trade.findUnique({ where: { id, userId } });
     if (!trade) {
       throw new NotFoundException(`trade with id ${id} not found`);
     }
     return trade;
   }
 
-  async update(id: string, changes: UpdateTradeDto) {
+  async update(userId: string, id: string, changes: UpdateTradeDto) {
     try {
       return await this.prisma.trade.update({
-        where: { id },
+        where: { id, userId },
         data: changes,
       });
     } catch (e) {
@@ -61,9 +64,9 @@ export class TradesService {
     }
   }
 
-  async remove(id: string) {
+  async remove(userId: string, id: string) {
     try {
-      return await this.prisma.trade.delete({ where: { id } });
+      return await this.prisma.trade.delete({ where: { id, userId } });
     } catch (e) {
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -75,8 +78,8 @@ export class TradesService {
     }
   }
 
-  async closeTrade(id: string, input: CloseTradeDto) {
-    const trade = await this.prisma.trade.findUnique({ where: { id } });
+  async closeTrade(userId: string, id: string, input: CloseTradeDto) {
+    const trade = await this.prisma.trade.findUnique({ where: { id, userId } });
     if (!trade) throw new NotFoundException(`Trade ${id} not found`);
     if (trade.status === 'CLOSED')
       throw new ConflictException(`Trade ${id} is already closed`);
@@ -94,11 +97,11 @@ export class TradesService {
 
     // status: OPEN in the where = check and write in one step (no double close)
     const { count } = await this.prisma.trade.updateMany({
-      where: { id, status: 'OPEN' },
+      where: { id, userId, status: 'OPEN' },
       data: { ...input, fees, swap, pnl, status: 'CLOSED' },
     });
     if (count === 0)
       throw new ConflictException(`Trade ${id} is already closed`);
-    return this.prisma.trade.findUniqueOrThrow({ where: { id } });
+    return this.prisma.trade.findUniqueOrThrow({ where: { id, userId } });
   }
 }

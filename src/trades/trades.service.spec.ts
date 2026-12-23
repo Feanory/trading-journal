@@ -14,7 +14,9 @@ describe('TradesService', () => {
       create: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
   };
@@ -61,10 +63,11 @@ describe('TradesService', () => {
     it('asks for one extra row, newest first, with only the filters given', async () => {
       prisma.trade.findMany.mockResolvedValue([]);
 
-      await service.findAll({ symbol: 'GER40', limit: 20 });
+      await service.findAll(userId, { symbol: 'GER40', limit: 20 });
 
       expect(prisma.trade.findMany).toHaveBeenCalledWith({
         where: {
+          userId,
           symbol: 'GER40',
           status: undefined,
           openedAt: { gte: undefined, lt: undefined },
@@ -77,7 +80,7 @@ describe('TradesService', () => {
     it('returns limit items and a nextCursor when there is another page', async () => {
       prisma.trade.findMany.mockResolvedValue(trades(3));
 
-      const page = await service.findAll({ limit: 2 });
+      const page = await service.findAll(userId, { limit: 2 });
 
       expect(page.items.map((t) => t.id)).toEqual(['trade-1', 'trade-2']);
       expect(page.nextCursor).toBe('trade-2');
@@ -86,7 +89,7 @@ describe('TradesService', () => {
     it('returns no nextCursor on the last page', async () => {
       prisma.trade.findMany.mockResolvedValue(trades(2));
 
-      const page = await service.findAll({ limit: 2 });
+      const page = await service.findAll(userId, { limit: 2 });
 
       expect(page.items).toHaveLength(2);
       expect(page.nextCursor).toBeUndefined();
@@ -95,10 +98,10 @@ describe('TradesService', () => {
     it('starts after the cursor row', async () => {
       prisma.trade.findMany.mockResolvedValue([]);
 
-      await service.findAll({ limit: 2, cursor: id });
+      await service.findAll(userId, { limit: 2, cursor: id });
 
       expect(prisma.trade.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ cursor: { id }, skip: 1 }),
+        expect.objectContaining({ cursor: { id, userId }, skip: 1 }),
       );
     });
   });
@@ -108,14 +111,18 @@ describe('TradesService', () => {
       const trade = { id, symbol: 'GER40' };
       prisma.trade.findUnique.mockResolvedValue(trade);
 
-      await expect(service.findOne(id)).resolves.toEqual(trade);
-      expect(prisma.trade.findUnique).toHaveBeenCalledWith({ where: { id } });
+      await expect(service.findOne(userId, id)).resolves.toEqual(trade);
+      expect(prisma.trade.findUnique).toHaveBeenCalledWith({
+        where: { id, userId },
+      });
     });
 
     it('throws NotFoundException when the trade does not exist', async () => {
       prisma.trade.findUnique.mockResolvedValue(null);
 
-      await expect(service.findOne(id)).rejects.toThrow(NotFoundException);
+      await expect(service.findOne(userId, id)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -124,10 +131,10 @@ describe('TradesService', () => {
       prisma.trade.update.mockResolvedValue({ id, notes: 'late entry' });
 
       await expect(
-        service.update(id, { notes: 'late entry' }),
+        service.update(userId, id, { notes: 'late entry' }),
       ).resolves.toMatchObject({ notes: 'late entry' });
       expect(prisma.trade.update).toHaveBeenCalledWith({
-        where: { id },
+        where: { id, userId },
         data: { notes: 'late entry' },
       });
       expect(prisma.trade.findUnique).not.toHaveBeenCalled();
@@ -136,7 +143,7 @@ describe('TradesService', () => {
     it('turns P2025 into NotFoundException', async () => {
       prisma.trade.update.mockRejectedValue(notFound());
 
-      await expect(service.update(id, { notes: 'x' })).rejects.toThrow(
+      await expect(service.update(userId, id, { notes: 'x' })).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -145,7 +152,9 @@ describe('TradesService', () => {
       const dbDown = new Error('db down');
       prisma.trade.update.mockRejectedValue(dbDown);
 
-      await expect(service.update(id, { notes: 'x' })).rejects.toBe(dbDown);
+      await expect(service.update(userId, id, { notes: 'x' })).rejects.toBe(
+        dbDown,
+      );
     });
   });
 
@@ -153,21 +162,70 @@ describe('TradesService', () => {
     it('deletes the trade', async () => {
       prisma.trade.delete.mockResolvedValue({ id });
 
-      await expect(service.remove(id)).resolves.toEqual({ id });
-      expect(prisma.trade.delete).toHaveBeenCalledWith({ where: { id } });
+      await expect(service.remove(userId, id)).resolves.toEqual({ id });
+      expect(prisma.trade.delete).toHaveBeenCalledWith({
+        where: { id, userId },
+      });
     });
 
     it('turns P2025 into NotFoundException', async () => {
       prisma.trade.delete.mockRejectedValue(notFound());
 
-      await expect(service.remove(id)).rejects.toThrow(NotFoundException);
+      await expect(service.remove(userId, id)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('passes other errors through unchanged', async () => {
       const dbDown = new Error('db down');
       prisma.trade.delete.mockRejectedValue(dbDown);
 
-      await expect(service.remove(id)).rejects.toBe(dbDown);
+      await expect(service.remove(userId, id)).rejects.toBe(dbDown);
+    });
+  });
+
+  describe('closeTrade', () => {
+    const open = {
+      id,
+      userId,
+      side: 'LONG',
+      status: 'OPEN',
+      lots: new Prisma.Decimal(1),
+      contractSize: new Prisma.Decimal(1),
+      entryPrice: new Prisma.Decimal(100),
+      fees: new Prisma.Decimal(0),
+      swap: new Prisma.Decimal(0),
+      openedAt: new Date('2026-12-22T09:00:00Z'),
+    };
+    const input = {
+      exitPrice: 110,
+      closedAt: new Date('2026-12-22T10:00:00Z'),
+    };
+
+    it('uses the owner in every query', async () => {
+      prisma.trade.findUnique.mockResolvedValue(open);
+      prisma.trade.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.closeTrade(userId, id, input);
+
+      expect(prisma.trade.findUnique).toHaveBeenCalledWith({
+        where: { id, userId },
+      });
+      expect(prisma.trade.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id, userId, status: 'OPEN' } }),
+      );
+      expect(prisma.trade.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id, userId },
+      });
+    });
+
+    it("throws NotFoundException for another user's trade", async () => {
+      prisma.trade.findUnique.mockResolvedValue(null);
+
+      await expect(service.closeTrade(userId, id, input)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.trade.updateMany).not.toHaveBeenCalled();
     });
   });
 });

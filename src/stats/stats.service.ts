@@ -8,9 +8,10 @@ import { computeStats } from './compute-stats.js';
 export class StatsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary(query: StatsQuery) {
+  async getSummary(userId: string, query: StatsQuery) {
     const where: Prisma.TradeWhereInput = {
       status: 'CLOSED',
+      userId,
       symbol: query.symbol,
       closedAt: { gte: query.from, lt: query.to },
     };

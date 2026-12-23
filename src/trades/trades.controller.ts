@@ -37,32 +37,43 @@ export class TradesController {
 
   @Post(':id/close')
   close(
+    @CurrentUser() user: AuthUser,
     @Param('id', { schema: tradeIdSchema }) id: string,
     @Body({ schema: closeTradeSchema }) body: CloseTradeDto,
   ) {
-    return this.tradesService.closeTrade(id, body);
+    return this.tradesService.closeTrade(user.id, id, body);
   }
 
   @Get()
-  findAll(@Query({ schema: listTradesSchema }) query: ListTradesQuery) {
-    return this.tradesService.findAll(query);
+  findAll(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: listTradesSchema }) query: ListTradesQuery,
+  ) {
+    return this.tradesService.findAll(user.id, query);
   }
 
   @Get(':id')
-  findOne(@Param('id', { schema: tradeIdSchema }) id: string) {
-    return this.tradesService.findOne(id);
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: tradeIdSchema }) id: string,
+  ) {
+    return this.tradesService.findOne(user.id, id);
   }
 
   @Patch(':id')
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', { schema: tradeIdSchema }) id: string,
     @Body({ schema: updateTradeSchema }) body: UpdateTradeDto,
   ) {
-    return this.tradesService.update(id, body);
+    return this.tradesService.update(user.id, id, body);
   }
 
   @Delete(':id')
-  remove(@Param('id', { schema: tradeIdSchema }) id: string) {
-    return this.tradesService.remove(id);
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: tradeIdSchema }) id: string,
+  ) {
+    return this.tradesService.remove(user.id, id);
   }
 }
